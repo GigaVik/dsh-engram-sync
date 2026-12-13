@@ -1,0 +1,8 @@
+node_modules/
+.pnpm-store/
+*.tgz
+*.log
+.env
+.env.*
+.DS_Store
+Thumbs.db

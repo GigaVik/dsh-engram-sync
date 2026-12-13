@@ -1,0 +1,6 @@
+{
+  "meta": {
+    "title": "Engram PostgreSQL sync",
+    "description": "Syncs local dsh-engram memory with a remote PostgreSQL table so several devices share one memory. Run `sync_memory` in chat, or let the plugin sync every `sync_interval_minutes` and, optionally, at startup. Memory is read through the engram HTTP API, missing local records are uploaded, remote-only records are imported back with the engram import API, and conflicts are logged. Requires `remote_db_url` and, unless the URL carries one, the password stored as the secret `ENGRAM_SYNC_PG_PASSWORD`. It never touches engram's SQLite files or code, and it never overwrites a memory that already exists locally."
+  }
+}

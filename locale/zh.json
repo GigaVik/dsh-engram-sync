@@ -1,0 +1,6 @@
+{
+  "meta": {
+    "title": "Engram 与 PostgreSQL 同步",
+    "description": "把本机 dsh-engram 记忆同步到远程 PostgreSQL 表，让多台设备共享同一份记忆。可在对话中运行 `sync_memory`，也可按 `sync_interval_minutes` 定时同步，并可选在启动时同步。记忆通过 engram 的 HTTP API 读取，本机缺少的记录会上传，远程独有的记录会通过 engram 导入 API 写回本机，冲突写入日志。需要配置 `remote_db_url`；若 URL 中不含密码，还需保存密钥 `ENGRAM_SYNC_PG_PASSWORD`。插件不读写 engram 的 SQLite 文件，也不改动其代码，且不会覆盖本机已存在的记忆。"
+  }
+}
