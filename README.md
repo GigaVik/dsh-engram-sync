@@ -28,14 +28,21 @@
 
 ## Установка и запуск
 
-1. Склонируйте репозиторий:
-   ```powershell
-   git clone https://github.com/GigaVik/dsh-engram-sync.git
-   ```
-2. DSH → **Plugins → Add plugin** → каталог клона.
-3. Откройте новую сессию: появится инструмент `sync_memory`.
-4. В настройках плагина задайте `remote_db_url`, `ssl` и пароль (`password_env` или
-   `password_file`), затем выполните `sync_memory`.
+### Из npm
+
+**Plugins → Add plugin** → `dsh-engram-sync`.
+
+### Из GitHub
+
+```powershell
+git clone https://github.com/GigaVik/dsh-engram-sync.git
+```
+
+**Plugins → Add plugin** → каталог клона.
+
+Откройте новую сессию: появится инструмент `sync_memory`. В настройках плагина задайте
+`remote_db_url`, `ssl` и пароль (`password_env` или `password_file`), затем выполните
+`sync_memory`.
 
 Подробная инструкция для второго устройства — в
 [handoff_engram_sync_plugin.md](handoff_engram_sync_plugin.md).
@@ -47,7 +54,7 @@
 | Ключ | По умолчанию | Назначение |
 |---|---|---|
 | `remote_db_url` | `""` | `postgres://user@host:5432/db`; пароль лучше не писать в URL |
-| `password_env` | `ENGRAM_SYNC_PG_PASSWORD` | имя секрета в сейфе/окружении процесса |
+| `password_env` | `ENGRAM_SYNC_PG_PASSWORD` | имя секрета в сейфе DSH или в окружении процесса |
 | `password_file` | `""` | абсолютный путь к файлу с паролем (600); приоритетнее `password_env` |
 | `ssl` | `require` | `require`, `verify-full` или `disable` (для локальной БД) |
 | `sync_interval_minutes` | `5` | период автосинхронизации, `0` — выключено |
@@ -66,9 +73,10 @@
 | `remote_schema` | `public` | схема PostgreSQL для таблиц `engram_sync*` |
 | `language` | `auto` | язык сводок инструмента: `auto`, `ru`, `en`, `zh` |
 
-Пароль: сохраните его в сейфе DSH под именем из `password_env` (панель 🔑) или задайте
-переменную окружения процесса DSH. Плагин читает секрет через `ctx.credentials.resolve` при
-каждом запуске; пароль из URL тоже принимается, но маскируется в логах и не рекомендуется.
+Пароль: сохраните его в зашифрованном сейфе DSH (плагин `dsh-sealed-secrets`, панель 🔑)
+под именем из `password_env` или задайте переменную окружения процесса DSH. Плагин читает
+секрет через `ctx.credentials.resolve` при каждом запуске; пароль из URL тоже принимается,
+но маскируется в логах и не рекомендуется.
 Сейф отдаёт значения через `ctx.credentials` только когда он является провайдером учётных
 данных DSH (в обычном режиме провайдер — штатный `.credentials.yaml`). Если это не так,
 запишите пароль в файл с доступом только для пользователя и укажите `password_file`:

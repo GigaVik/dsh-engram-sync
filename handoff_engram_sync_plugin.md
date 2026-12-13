@@ -84,13 +84,14 @@ git clone https://github.com/GigaVik/dsh-engram-sync.git
 
 ### 3. Пароль (заносит пользователь)
 
-1. Откройте панель 🔑 и сохраните секрет **`ENGRAM_SYNC_PG_PASSWORD`** = пароль PostgreSQL
+1. Откройте зашифрованный сейф DSH (плагин `dsh-sealed-secrets`, панель 🔑) и сохраните
+   секрет **`ENGRAM_SYNC_PG_PASSWORD`** = пароль PostgreSQL
    (или измените `password_env` на своё имя ключа).
 2. Проверьте `sync_memory` с `dry_run: true`.
    - Если подключение дошло до БД — готово.
-   - Если ошибка «PostgreSQL password is not configured» — сейф не отдаёт значения через
-     `ctx.credentials`. Тогда включите режим провайдера в настройках сейфа (нужен перезапуск)
-     **или** используйте файл:
+   - Если ошибка «PostgreSQL password is not configured» — сейф `dsh-sealed-secrets` не отдаёт
+     значения через `ctx.credentials`. Тогда включите режим провайдера в настройках сейфа
+     (нужен перезапуск) **или** используйте файл:
 
      ```powershell
      $dir = Join-Path $env:USERPROFILE '.dsh\engram-sync'
