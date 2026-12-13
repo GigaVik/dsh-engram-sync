@@ -7,7 +7,7 @@
 
 ## State
 
-- Репозиторий: <https://github.com/GigaVik/dsh-engram-sync> (public), ветка `main`, тег `v0.1.0`.
+- Репозиторий: <https://github.com/GigaVik/dsh-engram-sync> (public), ветка `main`, тег `v0.2.0`.
 - На первом ПК работает: `@kenz1117/dsh-engram` 0.11.5 + PostgreSQL 18.7; синхронизировано
   117 записей `user`, 11 `shared`, 7 связей; повторный запуск идемпотентен.
 - Схема `public.engram_sync*` создаётся первым настоящим (не `dry_run`) запуском.
@@ -58,14 +58,18 @@ git clone https://github.com/GigaVik/dsh-engram-sync.git
 ```
 
 Затем **Plugins → Add plugin** → каталог клона. Альтернатива — зависимость в профиле:
-`"dsh-engram-sync": "github:GigaVik/dsh-engram-sync#v0.1.0"`, `pnpm install` в профиле,
+`"dsh-engram-sync": "github:GigaVik/dsh-engram-sync#v0.2.0"`, `pnpm install` в профиле,
 `dsh-engram-sync` в `dsh.profile.bundles`.
 
 Откройте новую сессию и убедитесь, что инструмент `sync_memory` появился.
 
 ### 2. Конфигурация
 
-Добавьте в `cordis.patch.yml` профиля (или в форму настроек плагина):
+Откройте страницу плагина в **Plugins** → `dsh-engram-sync` и заполните поля формы:
+`remote_db_url`, `ssl`, `password_env` (имя секрета) или `password_file`, интервал и дворцы.
+Сохранение перезапускает плагин; обновите страницу, чтобы увидеть новые значения.
+
+Если формы нет (профиль без веб-клиента), задайте те же значения в `cordis.patch.yml` профиля:
 
 ```yaml
 - id: dsh-engram-sync

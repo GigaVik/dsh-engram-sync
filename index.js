@@ -7,6 +7,7 @@ import { runSync } from './lib/sync.js'
 import { createSyncTool } from './lib/tool.js'
 import { createMessages, resolveLanguage } from './lib/messages.js'
 import { createPasswordResolver } from './lib/passwords.js'
+import { buildSettingsCandidate, panelConfig } from './lib/settings.js'
 import { SyncError, redactSecrets, toSyncError } from './lib/errors.js'
 
 export const name = 'dsh-engram-sync'
@@ -173,6 +174,94 @@ export function apply(ctx, rawEntry) {
   }
 
   ctx.tools.register(createSyncTool({ run, t }))
+
+  // Settings form on the plugin's own page in the Web GUI. The page talks to
+  // this loopback route; saving writes the row config through the config editor
+  // and restarts the plugin, so no configuration file has to be edited by hand.
+  ctx.inject(['webServer'], (webCtx) => {
+    const server = webCtx.webServer
+    const selfHost = () => {
+      try {
+        return new URL(server.getOrigin()).host
+      } catch {
+        return ''
+      }
+    }
+    function authorized(req) {
+      const site = req.headers['sec-fetch-site']
+      if (site === 'cross-site' || site === 'same-site') return false
+      const origin = req.headers.origin
+      if (origin === undefined) return true
+      if (origin === 'dsh-app://app') return true
+      try {
+        const url = new URL(origin)
+        if (url.protocol !== 'http:' && url.protocol !== 'https:') return false
+        if (url.host !== selfHost()) return false
+        return url.hostname === '127.0.0.1' || url.hostname === 'localhost' || url.hostname === '[::1]'
+      } catch {
+        return false
+      }
+    }
+    function sendJson(res, status, body) {
+      res.writeHead(status, { 'content-type': 'application/json; charset=utf-8', 'cache-control': 'no-store' })
+      res.end(JSON.stringify(body))
+    }
+    function readBody(req, limit = 64 * 1024) {
+      return new Promise((resolve, reject) => {
+        const chunks = []
+        let size = 0
+        req.on('data', (chunk) => {
+          size += chunk.length
+          if (size > limit) {
+            reject(new Error('request body is too large'))
+            req.destroy()
+            return
+          }
+          chunks.push(chunk)
+        })
+        req.on('end', () => resolve(Buffer.concat(chunks).toString('utf8')))
+        req.on('error', reject)
+      })
+    }
+    const configEditorReady = () => {
+      const editor = ctx.get('configEditor')
+      return editor !== undefined && typeof editor.edit === 'function' && ctx.fiber?.entry !== undefined
+    }
+    const handler = async (req, res) => {
+      if (!authorized(req)) {
+        sendJson(res, 403, { ok: false, error: 'forbidden' })
+        return
+      }
+      if (req.method === 'GET') {
+        sendJson(res, 200, { ok: true, config: panelConfig(resolved), editable: configEditorReady() })
+        return
+      }
+      if (req.method !== 'POST') {
+        sendJson(res, 405, { ok: false, error: 'method not allowed' })
+        return
+      }
+      try {
+        if (!configEditorReady()) {
+          throw new Error('this profile has no config editor; set the values in cordis.patch.yml instead')
+        }
+        const body = JSON.parse(await readBody(req))
+        const editor = ctx.get('configEditor')
+        let merged
+        await editor.edit(ctx.fiber.entry, (current) => {
+          const { candidate } = buildSettingsCandidate(current, body)
+          merged = candidate
+          return candidate
+        })
+        sendJson(res, 200, { ok: true, config: panelConfig(resolveConfig(merged)), restart: true })
+      } catch (error) {
+        sendJson(res, 400, { ok: false, error: String(error?.message ?? error) })
+      }
+    }
+    webCtx.effect(
+      () => server.register({ kind: 'exact', path: '/dsh-engram-sync/config', handler }),
+      'dsh-engram-sync: settings route',
+    )
+  })
 
   if (configError !== null) {
     logger.warn(`config: ${configError.message}; sync stays idle until it is fixed`)
