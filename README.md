@@ -50,6 +50,8 @@
    в каталоге профиля и добавить `dsh-engram-sync` в `dsh.profile.bundles`.
 
 После установки откройте новую сессию — там появится инструмент `sync_memory`.
+Пошаговая инструкция для второго устройства (установка, пароль, проверка, `pg_hba`):
+[handoff_engram_sync_plugin.md](handoff_engram_sync_plugin.md).
 
 На новом устройстве настройте плагин заново: `remote_db_url`, пароль (`password_env` или
 `password_file`), при необходимости `ssl: disable`. `device_id` сгенерируется сам и будет
