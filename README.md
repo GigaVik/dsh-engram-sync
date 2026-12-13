@@ -26,44 +26,19 @@
 - Векторы/эмбеддинги не передаются; импортированные записи до-эмбеддируются самим engram.
 - Статусы просмотра/повторения (`review`, `lastAccessedAt`, `accessCount`) — локальные.
 
-## Установка
+## Установка и запуск
 
-### Из npm (после публикации)
-
-**Plugins → Add plugin** → имя пакета `dsh-engram-sync` (или `plugin_manager` `install_bundle`
-с target `dsh-engram-sync`). Пакет ставится как бандл: в профиль добавляется зависимость и
-строка `dsh-engram-sync` в `dsh.profile.bundles`.
-
-### Из GitHub-репозитория (публичный)
-
-Репозиторий публичный: [`GigaVik/dsh-engram-sync`](https://github.com/GigaVik/dsh-engram-sync).
-Доступ не нужен, два способа:
-
-1. Клонировать репозиторий и установить каталог:
+1. Склонируйте репозиторий:
    ```powershell
    git clone https://github.com/GigaVik/dsh-engram-sync.git
    ```
-   затем **Plugins → Add plugin** → каталог клона (или `plugin_manager` `install_bundle`
-   с абсолютным путём).
-2. Добавить в `package.json` профиля зависимость
-   `"dsh-engram-sync": "github:GigaVik/dsh-engram-sync#v0.1.0"`, выполнить `pnpm install`
-   в каталоге профиля и добавить `dsh-engram-sync` в `dsh.profile.bundles`.
+2. DSH → **Plugins → Add plugin** → каталог клона.
+3. Откройте новую сессию: появится инструмент `sync_memory`.
+4. В настройках плагина задайте `remote_db_url`, `ssl` и пароль (`password_env` или
+   `password_file`), затем выполните `sync_memory`.
 
-После установки откройте новую сессию — там появится инструмент `sync_memory`.
-Пошаговая инструкция для второго устройства (установка, пароль, проверка, `pg_hba`):
+Подробная инструкция для второго устройства — в
 [handoff_engram_sync_plugin.md](handoff_engram_sync_plugin.md).
-
-На новом устройстве настройте плагин заново: `remote_db_url`, пароль (`password_env` или
-`password_file`), при необходимости `ssl: disable`. `device_id` сгенерируется сам и будет
-отличаться от других устройств; PostgreSQL должен принимать подключения с подсети нового
-устройства (правило в `pg_hba.conf`).
-
-### Локальный бандл (разработка)
-
-**Plugins → Add plugin** → каталог этого пакета, либо `plugin_manager` `install_bundle`
-с абсолютным путём. Каталог пакета подключается ссылкой (`link:`), поэтому зависимости
-(`pg`, `@deepseek-ai/schemastery`) лежат в его собственном `node_modules`; после переноса или
-очистки выполните `pnpm install` в каталоге пакета.
 
 ## Настройка
 
@@ -185,3 +160,6 @@ node --test test/
 ```
 
 Пакет — чистый ESM без сборки. Зависимости: `pg`, `@deepseek-ai/schemastery`.
+Каталог пакета ставится в профиль ссылкой (`link:`), поэтому зависимости лежат в его
+собственном `node_modules`; после переноса или очистки выполните `pnpm install` в каталоге
+пакета.
