@@ -34,10 +34,10 @@
 с target `dsh-engram-sync`). Пакет ставится как бандл: в профиль добавляется зависимость и
 строка `dsh-engram-sync` в `dsh.profile.bundles`.
 
-### Из приватного GitHub-репозитория
+### Из GitHub-репозитория (публичный)
 
-На другом ПК нужен доступ к приватному репозиторию: сохранённые git-credentials для
-`github.com` или SSH-ключ. Два способа:
+Репозиторий публичный: [`GigaVik/dsh-engram-sync`](https://github.com/GigaVik/dsh-engram-sync).
+Доступ не нужен, два способа:
 
 1. Клонировать репозиторий и установить каталог:
    ```powershell
