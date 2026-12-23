@@ -8,6 +8,7 @@ import { createSyncTool } from './lib/tool.js'
 import { createMessages, resolveLanguage } from './lib/messages.js'
 import { createPasswordResolver } from './lib/passwords.js'
 import { buildSettingsCandidate, panelConfig } from './lib/settings.js'
+import { createLocalAuth } from './lib/local-auth.js'
 import { SyncError, redactSecrets, toSyncError } from './lib/errors.js'
 
 export const name = 'dsh-engram-sync'
@@ -87,6 +88,21 @@ export function apply(ctx, rawEntry) {
   }
   const deviceId = resolved.device_id === '' ? deriveDeviceId() : resolved.device_id
   let running = null
+  /**
+   * DSH 0.3 made plugin HTTP routes require a live Peer by default. When the
+   * Connection authentication seam exists, register a verifier that admits
+   * only this plugin's own HTTP calls to the loopback engram API. On 0.2.x
+   * there is nothing to register and the headers stay empty.
+   */
+  let localAuthHeaders
+  ctx.inject(['connection', 'connection.authentication'], (connCtx) => {
+    try {
+      const auth = createLocalAuth(connCtx.connection, { logger })
+      if (auth !== undefined) localAuthHeaders = auth.headers
+    } catch (error) {
+      logger.warn(`local auth is unavailable: ${redactSecrets(error?.message ?? error)}`)
+    }
+  })
 
   const webServer = () => {
     try {
@@ -136,6 +152,7 @@ export function apply(ctx, rawEntry) {
           getOrigin: () => webServer()?.getOrigin(),
           timeoutMs: Math.min(resolved.import_timeout_ms, 30000),
           importTimeoutMs: resolved.import_timeout_ms,
+          authHeaders: () => (localAuthHeaders === undefined ? {} : localAuthHeaders()),
         })
         remote = await createRemoteStore({
           config: resolved,
@@ -257,10 +274,11 @@ export function apply(ctx, rawEntry) {
         sendJson(res, 400, { ok: false, error: String(error?.message ?? error) })
       }
     }
-    webCtx.effect(
-      () => server.register({ kind: 'exact', path: '/dsh-engram-sync/config', handler }),
-      'dsh-engram-sync: settings route',
-    )
+    const route = { kind: 'exact', path: '/dsh-engram-sync/config', handler }
+    // DSH 0.3 defaults routes to authenticated; this route has its own
+    // same-origin guard, so it can stay reachable without a browser cookie.
+    if (typeof server.authPolicy === 'function') route.auth = 'anonymous'
+    webCtx.effect(() => server.register(route), 'dsh-engram-sync: settings route')
   })
 
   if (configError !== null) {

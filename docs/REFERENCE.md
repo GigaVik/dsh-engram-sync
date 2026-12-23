@@ -137,6 +137,14 @@ Set-Content -Path (Join-Path $dir 'pg-password') -Value '...' -NoNewline -Encodi
 расписанию. Параллельные запуски исключены мьютексом в процессе и advisory-lock в PostgreSQL
 (второе устройство видит `lock-busy` и пропускает прогон).
 
+## Совместимость с DSH 0.3
+
+DSH 0.3 по умолчанию требует аутентификацию для HTTP-маршрутов плагинов. `dsh-engram-sync`
+регистрирует собственный `AuthenticationProvider` (`ctx.connection.authentication`): случайный
+токен на активацию, заголовок только для путей `/api/engram/*`, Peer с principal `owner`.
+Маршрут настроек объявляется `auth: 'anonymous'` и защищён собственной same-origin проверкой.
+На DSH 0.2.x провайдер не регистрируется, HTTP-вызовы идут без заголовка.
+
 ## Разработка
 
 ```powershell

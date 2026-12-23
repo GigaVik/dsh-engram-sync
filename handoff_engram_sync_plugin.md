@@ -7,7 +7,9 @@
 
 ## State
 
-- Репозиторий: <https://github.com/GigaVik/dsh-engram-sync> (public), ветка `main`, тег `v0.2.0`.
+- Репозиторий: <https://github.com/GigaVik/dsh-engram-sync> (public), ветка `main`, тег `v0.2.1`.
+- DSH 0.3.0-rc.4+: sync сам аутентифицирует свои HTTP-вызовы к `/api/engram` через
+  `connection.authentication` (engram не патчится); на 0.2.x этот механизм не нужен.
 - На первом ПК работает: `@kenz1117/dsh-engram` 0.11.5 + PostgreSQL 18.7; синхронизировано
   117 записей `user`, 11 `shared`, 7 связей; повторный запуск идемпотентен.
 - Схема `public.engram_sync*` создаётся первым настоящим (не `dry_run`) запуском.
@@ -58,7 +60,7 @@ git clone https://github.com/GigaVik/dsh-engram-sync.git
 ```
 
 Затем **Plugins → Add plugin** → каталог клона. Альтернатива — зависимость в профиле:
-`"dsh-engram-sync": "github:GigaVik/dsh-engram-sync#v0.2.0"`, `pnpm install` в профиле,
+`"dsh-engram-sync": "github:GigaVik/dsh-engram-sync#v0.2.1"`, `pnpm install` в профиле,
 `dsh-engram-sync` в `dsh.profile.bundles`.
 
 Откройте новую сессию и убедитесь, что инструмент `sync_memory` появился.

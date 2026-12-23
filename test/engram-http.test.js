@@ -117,3 +117,22 @@ test('redactSecrets masks URL passwords and password parameters', () => {
   )
   assert.equal(redactSecrets('password=hunter2&sslmode=require'), 'password=***&sslmode=require')
 })
+
+test('authHeaders are attached to GET and POST engram requests', async () => {
+  const { impl, calls } = makeFetch((url) => {
+    const pathname = new URL(url).pathname
+    if (pathname.endsWith('/export')) return jsonResponse({ records: [], edges: [] })
+    return jsonResponse({ imported: 0, skippedDuplicates: 0, conflicts: 0, edgesLinked: 0, edgesDangling: 0 })
+  })
+  const client = createEngramClient({
+    getOrigin: origin,
+    fetchImpl: impl,
+    authHeaders: () => ({ 'x-dsh-engram-sync-auth': 'token-1' }),
+  })
+  await client.exportScope({ scope: 'user' })
+  await client.importData({ scope: 'user', data: { records: [], edges: [] } })
+  assert.equal(calls[0].init.headers['x-dsh-engram-sync-auth'], 'token-1')
+  assert.equal(calls[0].init.headers['content-type'], undefined)
+  assert.equal(calls[1].init.headers['x-dsh-engram-sync-auth'], 'token-1')
+  assert.equal(calls[1].init.headers['content-type'], 'application/json')
+})
