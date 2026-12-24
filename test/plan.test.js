@@ -4,6 +4,7 @@ import {
   computePlan,
   edgeRow,
   isUsableRecord,
+  mergeStatus,
   recordRow,
   stateHash,
   toMillis,
@@ -169,4 +170,117 @@ test('isUsableRecord rejects incomplete exports', () => {
   assert.equal(isUsableRecord({ ...record('a'), content: undefined }), false)
   assert.equal(isUsableRecord({ ...record('a'), createdAt: 'yesterday' }), false)
   assert.equal(isUsableRecord(null), false)
+})
+
+test('status merge never revives a retired record', () => {
+  assert.equal(mergeStatus('active', 'archived'), 'archived')
+  assert.equal(mergeStatus('archived', 'active'), 'archived')
+  assert.equal(mergeStatus('forgotten', 'active'), 'forgotten')
+  assert.equal(mergeStatus('archived', 'forgotten'), 'forgotten')
+  assert.equal(mergeStatus('active', 'active'), 'active')
+})
+
+test('a base pair makes a reconciled divergence stay settled', () => {
+  const local = record('drift')
+  const remoteRecord = record('drift', { status: 'archived' })
+  const baseHashes = new Map([
+    ['drift', { local_hash: stateHash(local), remote_hash: stateHash(record('drift', { importance: 0.9 })) }],
+  ])
+  const plan = computePlan({
+    ...base,
+    localRecords: [local],
+    remoteRows: [remoteRow(remoteRecord)],
+    baseHashes,
+  })
+  assert.equal(plan.refresh.length, 0)
+  assert.equal(plan.conflicts.length, 0)
+  assert.deepEqual(plan.base, [
+    { recordId: 'drift', localHash: stateHash(local), remoteHash: stateHash(remoteRecord) },
+  ])
+})
+
+test('only a local change pushes against the base', () => {
+  const oldLocal = record('drift')
+  const local = record('drift', { importance: 0.9 })
+  const remoteRecord = record('drift')
+  const baseHashes = new Map([
+    ['drift', { local_hash: stateHash(oldLocal), remote_hash: stateHash(remoteRecord) }],
+  ])
+  const plan = computePlan({
+    ...base,
+    localRecords: [local],
+    remoteRows: [remoteRow(remoteRecord)],
+    baseHashes,
+  })
+  assert.equal(plan.refresh.length, 1)
+  assert.equal(plan.refresh[0].importance, 0.9)
+  assert.deepEqual(plan.base, [
+    { recordId: 'drift', localHash: stateHash(local), remoteHash: stateHash(local) },
+  ])
+})
+
+test('a conflict resolved once is not reported again', () => {
+  const local = record('drift', { status: 'forgotten' })
+  const remoteRecord = record('drift')
+  const first = computePlan({
+    ...base,
+    localRecords: [local],
+    remoteRows: [remoteRow(remoteRecord, 2_000)],
+    lastSyncAt: 1_000,
+  })
+  assert.equal(first.conflicts.length, 1)
+  assert.equal(first.refresh.length, 0)
+  assert.deepEqual(first.base, [
+    { recordId: 'drift', localHash: stateHash(local), remoteHash: stateHash(remoteRecord) },
+  ])
+  const baseHashes = new Map([['drift', { local_hash: first.base[0].localHash, remote_hash: first.base[0].remoteHash }]])
+  const second = computePlan({
+    ...base,
+    localRecords: [local],
+    remoteRows: [remoteRow(remoteRecord, 2_000)],
+    lastSyncAt: 3_000,
+    baseHashes,
+  })
+  assert.equal(second.conflicts.length, 0)
+  assert.equal(second.refresh.length, 0)
+  assert.equal(second.base.length, 0)
+})
+
+test('a push carries a more retired remote status instead of reviving it', () => {
+  const oldLocal = record('drift')
+  const local = record('drift', { importance: 0.9 })
+  const remoteRecord = record('drift', { status: 'archived' })
+  const baseHashes = new Map([
+    ['drift', { local_hash: stateHash(oldLocal), remote_hash: stateHash(remoteRecord) }],
+  ])
+  const plan = computePlan({
+    ...base,
+    localRecords: [local],
+    remoteRows: [remoteRow(remoteRecord)],
+    baseHashes,
+  })
+  assert.equal(plan.refresh.length, 1)
+  assert.equal(plan.refresh[0].status, 'archived')
+  assert.equal(plan.refresh[0].importance, 0.9)
+  assert.equal(plan.base[0].remoteHash, stateHash({ ...local, status: 'archived' }))
+})
+
+test('aliased remote records are never downloaded again', () => {
+  const remoteOnly = record('remote-only')
+  const plan = computePlan({
+    ...base,
+    localRecords: [],
+    remoteRows: [remoteRow(remoteOnly)],
+    aliases: new Map([['remote-only', 'local-twin']]),
+  })
+  assert.equal(plan.download.length, 0)
+})
+
+test('uploads receive a base entry with equal hashes', () => {
+  const local = record('fresh')
+  const plan = computePlan({ ...base, localRecords: [local], remoteRows: [] })
+  assert.equal(plan.upload.length, 1)
+  assert.deepEqual(plan.base, [
+    { recordId: 'fresh', localHash: stateHash(local), remoteHash: stateHash(local) },
+  ])
 })

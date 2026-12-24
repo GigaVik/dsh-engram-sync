@@ -1,6 +1,6 @@
 {
   "name": "dsh-engram-sync",
-  "version": "0.2.1",
+  "version": "0.2.2",
   "description": "Two-way sync of local dsh-engram memory with a remote PostgreSQL store: manual sync_memory tool, interval schedule and startup sync.",
   "type": "module",
   "main": "./index.js",

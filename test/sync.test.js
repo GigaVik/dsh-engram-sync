@@ -38,6 +38,16 @@ function makeEngram({ exports = new Map(), workspaces = [], importResult = {}, f
     },
     async importData({ scope, data, dryRun }) {
       calls.imports.push({ scope, records: data.records.length, edges: data.edges.length, dryRun })
+      if (dryRun) {
+        return {
+          imported: 0,
+          skippedDuplicates: 0,
+          conflicts: 0,
+          edgesLinked: 0,
+          edgesDangling: 0,
+          preview: importResult.preview,
+        }
+      }
       return {
         imported: importResult.imported ?? data.records.length,
         skippedDuplicates: importResult.skippedDuplicates ?? 0,
@@ -49,7 +59,7 @@ function makeEngram({ exports = new Map(), workspaces = [], importResult = {}, f
   }
 }
 
-function makeRemote({ planRows = new Map(), payloads = new Map(), edges = [], locked = true, state = null, failUpsert = false } = {}) {
+function makeRemote({ planRows = new Map(), payloads = new Map(), edges = [], locked = true, state = null, failUpsert = false, base = new Map(), aliases = new Map() } = {}) {
   const calls = {
     ping: 0,
     ensure: 0,
@@ -63,7 +73,11 @@ function makeRemote({ planRows = new Map(), payloads = new Map(), edges = [], lo
     runs: [],
     unlocks: 0,
     edgePushes: 0,
+    baseSaves: [],
+    aliasSaves: [],
   }
+  const baseEntries = new Map(base)
+  const aliasEntries = new Map(aliases)
   return {
     calls,
     async ping() {
@@ -95,6 +109,22 @@ function makeRemote({ planRows = new Map(), payloads = new Map(), edges = [], lo
       const map = new Map()
       for (const id of ids) if (payloads.has(id)) map.set(id, payloads.get(id))
       return map
+    },
+    async getBase() {
+      return new Map(baseEntries)
+    },
+    async saveBase(_workspace, entries) {
+      calls.baseSaves.push(entries)
+      for (const entry of entries) baseEntries.set(entry.recordId, { local_hash: entry.localHash, remote_hash: entry.remoteHash })
+      return entries.length
+    },
+    async getAliases() {
+      return new Map(aliasEntries)
+    },
+    async saveAliases(_workspace, entries) {
+      calls.aliasSaves.push(entries)
+      for (const entry of entries) aliasEntries.set(entry.remoteId, entry.localId)
+      return entries.length
     },
     async getEdges() {
       return edges
@@ -250,4 +280,71 @@ test('forgotten records stay local when their sync is disabled', async () => {
   await runSync({ config: scoped, deviceId: 'dev-1', engram, remote, logger: {}, t })
   assert.equal(remote.calls.uploads, 1)
   assert.equal(engram.calls.imports.length, 0)
+})
+
+test('the base makes a resolved conflict sticky across runs', async () => {
+  const local = record('drift', { status: 'forgotten' })
+  const remoteOnlyRecord = record('drift')
+  const engram = makeEngram({ exports: new Map([['user', { records: [local], edges: [] }]]) })
+  const remote = makeRemote({
+    planRows: new Map([
+      ['user', [{ id: 'drift', state_hash: stateHash(remoteOnlyRecord), status: 'active', updated_at: new Date(2_000) }]],
+    ]),
+    payloads: new Map([['drift', remoteOnlyRecord]]),
+    state: { last_sync_at: new Date(1_000) },
+  })
+  const first = await runSync({ config: userConfig(), deviceId: 'dev-1', engram, remote, logger: {}, t })
+  assert.equal(first.workspaces[0].conflicts, 1)
+  assert.equal(first.workspaces[0].refreshed, 0)
+  assert.equal(remote.calls.baseSaves.length, 1)
+  const second = await runSync({ config: userConfig(), deviceId: 'dev-1', engram, remote, logger: {}, t })
+  assert.equal(second.workspaces[0].conflicts, 0)
+  assert.equal(second.workspaces[0].refreshed, 0)
+})
+
+test('an import preview duplicate becomes an alias and is not re-downloaded', async () => {
+  const remoteOnlyRecord = record('r1')
+  const engram = makeEngram({
+    exports: new Map([['user', { records: [], edges: [] }]]),
+    importResult: {
+      preview: { entries: [{ id: 'r1', classification: 'duplicate', duplicateOf: 'local-twin' }] },
+    },
+  })
+  const remote = makeRemote({
+    planRows: new Map([
+      ['user', [{ id: 'r1', state_hash: stateHash(remoteOnlyRecord), status: 'active', updated_at: new Date() }]],
+    ]),
+    payloads: new Map([['r1', remoteOnlyRecord]]),
+  })
+  const first = await runSync({ config: userConfig(), deviceId: 'dev-1', engram, remote, logger: {}, t })
+  const user = first.workspaces[0]
+  assert.equal(user.downloaded, 1)
+  assert.equal(user.imported, 0)
+  assert.equal(user.skippedDuplicates, 1)
+  assert.deepEqual(remote.calls.aliasSaves[0], [{ remoteId: 'r1', localId: 'local-twin' }])
+  assert.equal(engram.calls.imports.length, 1)
+  assert.equal(engram.calls.imports[0].dryRun, true)
+  const second = await runSync({ config: userConfig(), deviceId: 'dev-1', engram, remote, logger: {}, t })
+  assert.equal(second.workspaces[0].downloaded, 0)
+})
+
+test('a preview-confirmed import writes records and their base', async () => {
+  const remoteOnlyRecord = record('r2')
+  const engram = makeEngram({
+    exports: new Map([['user', { records: [], edges: [] }]]),
+    importResult: { preview: { entries: [{ id: 'r2', classification: 'new' }] } },
+  })
+  const remote = makeRemote({
+    planRows: new Map([
+      ['user', [{ id: 'r2', state_hash: stateHash(remoteOnlyRecord), status: 'active', updated_at: new Date() }]],
+    ]),
+    payloads: new Map([['r2', remoteOnlyRecord]]),
+  })
+  const result = await runSync({ config: userConfig(), deviceId: 'dev-1', engram, remote, logger: {}, t })
+  const user = result.workspaces[0]
+  assert.equal(user.imported, 1)
+  assert.equal(engram.calls.imports.length, 2)
+  assert.equal(engram.calls.imports[1].dryRun, undefined)
+  const saved = remote.calls.baseSaves.flat()
+  assert.ok(saved.some((entry) => entry.recordId === 'r2' && entry.localHash === stateHash(remoteOnlyRecord)))
 })

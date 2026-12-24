@@ -97,6 +97,8 @@ test('open resolves the password from the secret and passes discrete driver opti
   assert.deepEqual(options.ssl, { rejectUnauthorized: false })
   await store.ensureSchema()
   assert.ok(queries.some((entry) => entry.text.includes('CREATE TABLE IF NOT EXISTS')))
+  assert.ok(queries.some((entry) => entry.text.includes('CREATE TABLE IF NOT EXISTS "public"."engram_sync_base"')))
+  assert.ok(queries.some((entry) => entry.text.includes('CREATE TABLE IF NOT EXISTS "public"."engram_sync_alias"')))
   assert.ok(queries.some((entry) => entry.text.includes('INSERT INTO "public"."engram_sync_meta"')))
   assert.equal(await store.ping(), true)
   assert.equal(await store.unlock(), undefined)
