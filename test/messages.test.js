@@ -5,9 +5,11 @@ import { createMessages, resolveLanguage, renderSummary } from '../lib/messages.
 test('resolveLanguage honors explicit codes and falls back to the locale', () => {
   assert.equal(resolveLanguage('ru'), 'ru')
   assert.equal(resolveLanguage('zh'), 'zh')
-  assert.equal(resolveLanguage('auto'), 'ru')
-  assert.equal(resolveLanguage('fr'), 'ru')
-  assert.equal(resolveLanguage(undefined), 'ru')
+  const locale = Intl.DateTimeFormat().resolvedOptions().locale.split('-')[0].toLowerCase()
+  const expected = ['ru', 'en', 'zh'].includes(locale) ? locale : 'en'
+  assert.equal(resolveLanguage('auto'), expected)
+  assert.equal(resolveLanguage('fr'), expected)
+  assert.equal(resolveLanguage(undefined), expected)
 })
 
 test('messages interpolate placeholders', () => {
